@@ -11,6 +11,7 @@ import { Sound } from './sound.js';
 import { ChessNet } from './net.js';
 import { defsSVG, pieceSVG } from './pieces.js';
 import { t, setLang, getLang, detectLanguage, onLang, playerName, ANIMAL_EMOJI } from './i18n.js';
+import { createTutorial } from './tutorial.js';
 
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
@@ -224,8 +225,7 @@ function newGame({ mode, human = 'w', level = 1, moves = [], orientation = null,
   show('game');
   layout();
   board.setOrientation(orientation || (mode === 'ai' ? human : mode === 'online' ? G.room.you : (settings.autoFlip ? G.chess.side : 'w')), false);
-  board.set(G.chess.board(), { intro });
-  board.reconcile(G.chess.board(), { check: G.chess.checkSquare(), last: G.chess.played[G.chess.ply - 1] || null });
+  board.set(G.chess.board(), { intro, check: G.chess.checkSquare(), last: G.chess.played[G.chess.ply - 1] || null });
   G.trayCounts = { w: 0, b: 0 };
   renderControls(); renderPlayers(); renderTrays(); renderMoves();
   $('#game-title').textContent = title();
@@ -518,7 +518,7 @@ function applySettings() {
   document.body.dataset.theme = settings.theme;
   document.body.classList.toggle('muted', !settings.sound);
   sound.setOn(settings.sound);
-  if (board.faces !== settings.faces) board.setFaces(settings.faces);
+  if (board.faces !== settings.faces) { board.setFaces(settings.faces); tutorial.setFaces(settings.faces); }
   board.showMoves = settings.showMoves; board.paintMarks();
   renderLogo();
 }
@@ -755,9 +755,17 @@ function onRoom(room) {
   renderPlayers(); renderControls();
 }
 
+// ---------- learn to play ----------
+const tutorial = createTutorial({
+  fx, sound, t, store, show, faces: () => settings.faces,
+  onPlay: () => newGame({ mode: 'ai', human: 'w', level: 0 }),   // a first real game, against the chick
+});
+$('#btn-learn').onclick = () => { sound.unlock(); sound.tap(); tutorial.open(); };
+
 // ---------- language ----------
 onLang(() => {
   renderLogo();
+  if (screen() === 'learn') tutorial.refresh();
   if (screen() === 'ai') openAISetup();
   if (screen() === 'online') renderMe();
   if (G.mode) { renderPlayers(); $('#game-title').textContent = title(); }

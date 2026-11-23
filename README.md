@@ -16,6 +16,8 @@ Node 20+ (the tests use Node 22+'s built-in WebSocket). No dependencies, no buil
 
 - **The computer**: five buddies from 🐣 Chick (learning the moves, makes mistakes on purpose) to 🐲 Dragon
   (iterative-deepening alpha-beta, about 9 plies in under a second). Undo and hints (an arrow) for learning.
+- **Learn to play**: Professor Owl teaches each piece in a short lesson: the piece's moves are always shown, and the
+  child moves it around to collect every star (the pawn lesson ends with a capture and a promotion to a queen).
 - **Two players** on one device, optionally turning the board for each player.
 - **Online**: create a game and share the four-letter code or link (`/?join=CODE`), join by code, or quick match.
   Reconnects on its own and resumes the seat; rematch swaps colours. Kid-safe by design: names are picked from
@@ -30,6 +32,7 @@ Games in progress are saved, so a closed tab comes back to the same position.
 | `shared/chess.js` | The rules (0x88 board, make/unmake, Zobrist keys, SAN, every draw rule); used by server, page and AI |
 | `shared/ai.js` | The computer opponent and its levels |
 | `shared/protocol.js` | The online messages (binary, on fieldkit's wire codec) |
+| `shared/lessons.js` | The piece lessons: positions, stars, and how one piece moves (tested to be solvable) |
 | `server.js` | Static PWA host with generated service worker, and the rooms: the server referees every move |
 | `app/` | The page: `main.js` (screens, modes), `board.js` (board, input, animations), `pieces.js` (SVG pieces), `fx.js` (particles), `sound.js` (synthesised sounds), `net.js` (online client), `i18n.js` (en/sv), `ai-worker.js` |
 | `public/` | `index.html`, `app.css`, manifest and icons |

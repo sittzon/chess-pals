@@ -41,7 +41,8 @@
           <button class="big-btn c-sun" id="btn-ai" style="--i:1"><span class="bb-icon">🤖</span><span class="bb-text"><b data-i18n="playComputer"></b><small data-i18n="playComputerSub"></small></span></button>
           <button class="big-btn c-grass" id="btn-local" style="--i:2"><span class="bb-icon">👫</span><span class="bb-text"><b data-i18n="playLocal"></b><small data-i18n="playLocalSub"></small></span></button>
           <button class="big-btn c-sky" id="btn-online" style="--i:3"><span class="bb-icon">🌍</span><span class="bb-text"><b data-i18n="playOnline"></b><small data-i18n="playOnlineSub"></small></span></button>
-          <button class="small-btn" id="btn-install" hidden style="--i:4">⬇️ <span data-i18n="install"></span></button>
+          <button class="big-btn c-pink" id="btn-learn" style="--i:4"><span class="bb-icon">🎓</span><span class="bb-text"><b data-i18n="learn"></b><small data-i18n="learnSub"></small></span></button>
+          <button class="small-btn" id="btn-install" hidden style="--i:5">⬇️ <span data-i18n="install"></span></button>
         </nav>
       </div>
     </section>
@@ -95,6 +96,23 @@
           <button class="small-btn" data-lobby-cancel data-i18n="cancel"></button>
         </div>
         <p class="net-note" id="net-note" hidden></p>
+      </div>
+    </section>
+
+    <!-- LEARN TO PLAY -->
+    <section class="screen" id="screen-learn">
+      <div class="panel-screen learn">
+        <div class="screen-head"><button class="icon-btn back" id="learn-back" data-i18n-aria="back"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></button><h2 id="learn-title"></h2></div>
+        <div id="lesson-list"></div>
+        <div class="lesson" id="lesson" hidden>
+          <div class="teacher"><div class="teacher-face" id="teacher-face">🦉</div><div class="bubble" id="lesson-text" aria-live="polite"></div></div>
+          <div class="board-area"><div class="board-frame"><div class="board" id="learn-board" tabindex="0" role="application" aria-label="Chess board"></div></div></div>
+          <div class="lesson-bar">
+            <div class="star-count" id="star-count"></div>
+            <button class="ctl" id="lesson-restart"><span class="ctl-i">🔄</span><span data-i18n="again"></span></button>
+            <button class="big-btn c-grass slim" id="lesson-next" hidden><span class="bb-text"><b></b></span></button>
+          </div>
+        </div>
       </div>
     </section>
 

@@ -8,6 +8,10 @@
 import { pieceSVG } from './pieces.js';
 
 const FILES = 'abcdefgh';
+const STAR_SVG = `<svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="tk-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2a8"/><stop offset="1" stop-color="#ffb81f"/></linearGradient></defs>
+  <path d="M50 14 L60.6 36.4 L85 39.3 L67 56.2 L71.8 80.5 L50 68.4 L28.2 80.5 L33 56.2 L15 39.3 L39.4 36.4 Z" fill="url(#tk-g)" stroke="#d9860b" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M40 40 L46 30" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity="0.85"/>
+  <circle cx="43" cy="53" r="3.4" fill="#7a4a10"/><circle cx="57" cy="53" r="3.4" fill="#7a4a10"/><path d="M45 61 Q50 65 55 61" fill="none" stroke="#7a4a10" stroke-width="3" stroke-linecap="round"/></svg>`;
 const lerp = (a, b, t) => a + (b - a) * t;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -27,9 +31,11 @@ export class Board {
   }
 
   build() {
-    this.root.innerHTML = `<div class="squares"></div><svg class="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg><div class="pieces"></div><div class="promo" hidden></div>`;
+    this.root.innerHTML = `<div class="squares"></div><svg class="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg><div class="tokens"></div><div class="pieces"></div><div class="promo" hidden></div>`;
     this.sqLayer = this.root.querySelector('.squares');
     this.arrows = this.root.querySelector('.arrows');
+    this.tokenLayer = this.root.querySelector('.tokens');
+    this.tokens = new Map();
     this.layer = this.root.querySelector('.pieces');
     this.promo = this.root.querySelector('.promo');
     this.sqEls = [];
@@ -102,11 +108,12 @@ export class Board {
     return run;
   }
 
-  // show a position at once; intro: the pieces drop in
-  set(board, { intro = false } = {}) {
+  // show a position at once; intro: the pieces drop in; last / check: the marks it starts with
+  set(board, { intro = false, last = null, check = -1 } = {}) {
     return this.enqueue(async () => {
       for (const el of this.els.values()) el.remove();
       this.els.clear();
+      this.last = last; this.checkSq = check;
       this.clearSelection();
       const anims = [];
       board.forEach((p, sq) => {
@@ -444,7 +451,7 @@ export class Board {
       this.cursor = -1;
       if (this.selected >= 0 && this.tgts.some((m) => m.to === sq)) { const from = this.selected; this.clearSelection(); this.commit(from, sq); return; }
       const el = this.els.get(sq);
-      if (el && this.o.canMove(el.dataset.c)) {
+      if (el && this.o.canMove(el.dataset.c) && (!this.o.canPick || this.o.canPick(sq))) {
         const again = this.selected === sq;
         if (!again) { this.select(sq); this.o.sound?.select(); this.bob(el); }
         this.drag = { sq, el, x0: e.clientX, y0: e.clientY, id: e.pointerId, active: false, again, touch: e.pointerType === 'touch' };
@@ -477,7 +484,7 @@ export class Board {
         const to = e.type === 'pointercancel' ? -1 : this.squareFromPoint(e.clientX, e.clientY - (d.touch ? 0.45 * s : 0));
         if (to >= 0 && to !== d.sq && this.tgts.some((m) => m.to === to)) { this.clearSelection(); this.commit(d.sq, to, { dropped: true }); }
         else this.snapBack(d.sq);
-      } else if (d.again) this.clearSelection();   // a second tap on the selected piece puts it down
+      } else if (d.again && !this.o.sticky) this.clearSelection();   // a second tap on the selected piece puts it down (not in lessons)
     };
     root.addEventListener('pointerup', end);
     root.addEventListener('pointercancel', end);
@@ -495,7 +502,7 @@ export class Board {
         const sq = this.cursor, el = this.els.get(sq);
         e.preventDefault();
         if (this.selected >= 0 && this.tgts.some((m) => m.to === sq)) { const from = this.selected; this.clearSelection(); this.commit(from, sq); }
-        else if (el && this.o.canMove(el.dataset.c)) { this.select(sq); this.o.sound?.select(); this.bob(el); }
+        else if (el && this.o.canMove(el.dataset.c) && (!this.o.canPick || this.o.canPick(sq))) { this.select(sq); this.o.sound?.select(); this.bob(el); }
         else this.clearSelection();
       } else if (e.key === 'Escape') this.clearSelection();
     });
@@ -505,6 +512,35 @@ export class Board {
     const sq = this.squareFromPoint(e.clientX, e.clientY);
     for (const [s, el] of this.els) el.classList.toggle('hovered', s === sq && this.o.canMove(el.dataset.c));
   }
+  // ---- tokens: stars to collect in the lessons, drawn under the pieces ----
+  setTokens(squares) {
+    this.tokenLayer.textContent = '';
+    this.tokens.clear();
+    squares.forEach((sq, i) => {
+      const el = document.createElement('div');
+      el.className = 'token';
+      el.innerHTML = `<div class="tk">${STAR_SVG}</div>`;
+      el.style.setProperty('--d', `${(i * 0.37).toFixed(2)}s`);
+      this.tokenLayer.appendChild(el);
+      this.place(el, sq);
+      el.animate([{ opacity: 0, transform: el.style.transform + ' scale(0)' }, { opacity: 1, transform: el.style.transform + ' scale(1.25)', offset: 0.7 }, { opacity: 1, transform: el.style.transform }],
+        { duration: 450, delay: 250 + i * 120, easing: 'ease-out', fill: 'backwards' });
+      this.tokens.set(sq, el);
+    });
+  }
+  // the star on sq bursts; returns whether there was one
+  collectToken(sq) {
+    const el = this.tokens.get(sq);
+    if (!el) return false;
+    this.tokens.delete(sq);
+    const p = this.screenPoint(sq);
+    this.o.fx?.stars(p.x, p.y, { colors: ['#ffd166', '#fff3b0', '#ffb703', '#ff9f1c'], speed: p.size * 4.5, size: p.size * 0.14 });
+    this.o.fx?.sparkle(p.x, p.y, p.size * 0.6, 8);
+    el.animate([{ transform: el.style.transform + ' scale(1)', opacity: 1 }, { transform: el.style.transform + ' translateY(-40%) scale(1.6) rotate(40deg)', opacity: 1, offset: 0.5 }, { transform: el.style.transform + ' translateY(-90%) scale(0.2) rotate(120deg)', opacity: 0 }],
+      { duration: 520, easing: 'ease-out' }).finished.then(() => el.remove());
+    return true;
+  }
+
   bob(el) {
     el.querySelector('.pi').animate([{ transform: 'scale(1)' }, { transform: 'translateY(-8%) scale(1.08, 1.04)', offset: 0.4 }, { transform: 'scale(1.06, 0.95)', offset: 0.75 }, { transform: 'scale(1)' }], { duration: 300 * this.motion || 1, easing: 'ease-out' });
   }
