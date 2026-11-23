@@ -5,7 +5,7 @@ in English and Swedish, on any screen from a small phone to a wide desktop. It i
 (the computer and two-player modes); online games run over WebSockets on the [fieldkit](engine/README.md) engine.
 
 ```sh
-npm start            # http://localhost:8080 (PORT); prints LAN addresses for phones and tablets
+npm start            # http://localhost:8080 (PORT), or the next free port above it; prints LAN addresses
 npm run dev          # the same, reading files from disk on every request
 npm test             # rules (perft), the computer opponent, and the online game end to end
 ```

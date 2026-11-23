@@ -2,7 +2,7 @@
 // fieldkit's WebSocket endpoint. The server is the referee: it checks every move with the shared rules, decides the
 // result, and sends both players the room after each change.
 //
-//   node server.js                       (PORT = 8080, DEV=1 reads files from disk on every request)
+//   node server.js                       (PORT = 8080, or the next free port above it; DEV=1 reads files from disk on every request)
 //   createChessServer({ port: 0 })       (tests: resolves once listening, with close())
 import http from 'node:http';
 import { join, dirname } from 'node:path';
@@ -189,7 +189,7 @@ export class Rooms {
   }
 }
 
-export function createChessServer({ port = 8080, dev = false, log = () => {}, rooms: roomOpts = {} } = {}) {
+export function createChessServer({ port = 8080, scan = 0, dev = false, log = () => {}, rooms: roomOpts = {} } = {}) {
   const rooms = new Rooms(roomOpts);
   const engine = (d) => [`/engine/${d}/`, join(HERE, 'engine', d)];
   const statics = createStaticHost({
@@ -208,15 +208,23 @@ export function createChessServer({ port = 8080, dev = false, log = () => {}, ro
   const sockets = attachWebSockets(server, { path: '/ws', maxPerIp: 12, trustProxy: !!process.env.TRUST_PROXY, maxPayload: 1024, onConnection: (ws) => rooms.connect(ws) });
   const sweeper = setInterval(() => { for (const room of rooms.sweep()) rooms.broadcast(room); }, 5000);
   sweeper.unref();
-  return new Promise((resolve) => server.listen(port, () => resolve({
-    rooms, server, sockets, port: server.address().port,
-    close: () => new Promise((done) => { clearInterval(sweeper); for (const c of sockets.conns) c.terminate(); server.close(done); }),
-  })));
+  // a taken port: try the next one up (scan more ports at most), unless scan is 0
+  return new Promise((resolve, reject) => {
+    let tries = 0;
+    server.on('error', (e) => {
+      if (e.code === 'EADDRINUSE' && port && tries++ < scan) { log(`[chess] port ${port} is taken, trying ${port + 1}`); server.listen(++port); }
+      else { clearInterval(sweeper); reject(e); }
+    });
+    server.listen(port, () => resolve({
+      rooms, server, sockets, port: server.address().port,
+      close: () => new Promise((done) => { clearInterval(sweeper); for (const c of sockets.conns) c.terminate(); server.close(done); }),
+    }));
+  });
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const port = Number(process.env.PORT) || 8080;
-  createChessServer({ port, dev: !!process.env.DEV, log: console.log }).then(({ port: p }) => {
+  createChessServer({ port, scan: 20, dev: !!process.env.DEV, log: console.log }).then(({ port: p }) => {
     console.log(`[chess] http://localhost:${p}`);
     for (const a of lanAddresses(p)) console.log(`[chess] ${a.url}  (${a.name}: phones and tablets on this network)`);
   });
