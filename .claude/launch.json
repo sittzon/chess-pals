@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "chess", "runtimeExecutable": "node", "runtimeArgs": ["server.js"], "env": { "DEV": "1", "PORT": "8080" }, "port": 8080 }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "name": "chess-pals",
+  "version": "1.0.0",
+  "description": "Chess Pals: a friendly chess PWA for kids and grown-ups, with a computer opponent, pass-and-play and online games (on the fieldkit engine)",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "DEV=1 node server.js",
+    "test": "node --test test/*.test.js",
+    "test:engine": "cd engine && node --test test/*.test.js",
+    "engine:pull": "git subtree pull --prefix engine ../gridline-engine main --squash",
+    "engine:push": "git subtree push --prefix engine ../gridline-engine main"
+  }
+}
