@@ -342,3 +342,13 @@ svg { display: block; }
   .cloud, .sun, .lp, .title .ch, .piece .eyes, .player.turn .avatar, .trophy { animation: none !important; }
   .screen.active, .big-btn, .level, .modal-card { animation-duration: 0.01s !important; }
 }
+
+/* the adaptive opponent: a rainbow edge */
+.level.adaptive { border: 3px solid transparent; background: linear-gradient(var(--paper), var(--paper)) padding-box, linear-gradient(120deg, #ff7aa2, #ffd166, #06d6a0, #4cc9f0, #9b5de5) border-box; }
+.level.adaptive[aria-checked="true"] { background: linear-gradient(#f2fff4, #f2fff4) padding-box, linear-gradient(120deg, #ff7aa2, #ffd166, #06d6a0, #4cc9f0, #9b5de5) border-box; box-shadow: 0 5px 0 var(--grass-d), 0 12px 22px rgba(51, 169, 68, 0.3); }
+.levels.compact { grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 10px; margin-top: 14px; }
+.levels.compact .level { padding: 8px 6px 10px; }
+.levels.compact .level .em { font-size: 34px; }
+.levels.compact .level small { display: none; }
+.adapt-note { margin-top: 10px !important; padding: 8px 12px; border-radius: 14px; background: #eafbe9; color: var(--grass-d) !important; }
+.adapt-note .stars { color: #f2a90b; letter-spacing: 1px; white-space: nowrap; }

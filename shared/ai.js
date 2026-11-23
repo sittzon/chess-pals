@@ -187,11 +187,21 @@ export class Searcher {
   }
 }
 
+// The search settings for a strength between 0 (the chick) and LEVELS.length - 1 (the dragon). A fraction lies between
+// two levels (the adaptive opponent moves in small steps): depth and time from the nearer one, noise and blunders
+// blended, so each step is a little stronger than the one before.
+export function levelParams(strength) {
+  const x = Math.max(0, Math.min(LEVELS.length - 1, Number(strength) || 0)), i = Math.floor(x), f = x - i;
+  const a = LEVELS[i], b = LEVELS[Math.min(LEVELS.length - 1, i + 1)], near = f < 0.5 ? a : b;
+  const mix = (k) => a[k] + (b[k] - a[k]) * f;
+  return { depth: near.depth, time: Math.round(mix('time')), noise: mix('noise'), blunder: mix('blunder') };
+}
+
 // one move for a position: { from, to, promo } in 0..63 squares, or null when there is none
-export function think(fen, history, levelIndex, rng = Math.random) {
+export function think(fen, history, strength, rng = Math.random) {
   const g = new Chess(fen);
   for (const m of history) g.move(m);
-  const lv = LEVELS[Math.max(0, Math.min(LEVELS.length - 1, levelIndex))];
+  const lv = levelParams(strength);
   const r = new Searcher().search(g, { ...lv, rng });
   if (!r.move) return null;
   const pr = mPromo(r.move);

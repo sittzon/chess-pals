@@ -19,7 +19,11 @@ const store = {
   get(k, d = null) { try { const v = localStorage.getItem('chesspals.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { if (v === null) localStorage.removeItem('chesspals.' + k); else localStorage.setItem('chesspals.' + k, JSON.stringify(v)); } catch { /* private mode */ } },
 };
-const LEVEL_EMOJI = { chick: '🐣', bunny: '🐰', fox: '🦊', owl: '🦉', dragon: '🐲' };
+const LEVEL_EMOJI = { chick: '🐣', bunny: '🐰', fox: '🦊', owl: '🦉', dragon: '🐲', adaptive: '🦎' };
+const levelId = (lv) => (lv === 'adaptive' ? 'adaptive' : (LEVELS[lv] || LEVELS[1]).id);
+const levelLabel = (lv) => `${LEVEL_EMOJI[levelId(lv)]} ${t('level.' + levelId(lv))}`;
+// stars for a strength 0..4 (the adaptive one rounds to the nearest level)
+const stars = (x) => { const n = Math.round(x) + 1; return '★'.repeat(n) + '☆'.repeat(LEVELS.length - n); };
 const THEMES = { meadow: ['#f6f9df', '#8fca72'], candy: ['#fff1f6', '#f7a6c4'], ocean: ['#e8f6ff', '#74b9ea'], wood: ['#f3dfbf', '#c48c5a'], night: ['#c8c9f2', '#7376c9'] };
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -115,6 +119,27 @@ const engine = {
 };
 engine.init();
 
+// ---------- the adaptive opponent ----------
+// The chameleon keeps a strength between the chick (0) and the dragon (4). Each finished game moves it: a win makes it
+// stronger, a loss gentler. Within a game it also leans with the material: when you are behind it eases off a little,
+// when you are ahead it tries harder, so games stay close.
+const adaptive = {
+  get() { return { rating: 1, games: 0, ...store.get('adaptive', {}) }; },
+  rate(outcome) {
+    const a = this.get(), before = a.rating;
+    a.rating = Math.max(0, Math.min(LEVELS.length - 1, a.rating + (outcome === 'win' ? 0.5 : outcome === 'lose' ? -0.4 : 0.1)));
+    a.games++;
+    store.set('adaptive', a);
+    return a.rating - before;
+  },
+};
+function strength() {
+  if (G.level !== 'adaptive') return G.level;
+  const cap = G.chess.captured(), sum = (l) => l.reduce((a, p) => a + VALUE[p], 0);
+  const humanLead = G.human === 'w' ? sum(cap.b) - sum(cap.w) : sum(cap.w) - sum(cap.b);
+  return Math.max(0, Math.min(LEVELS.length - 1, adaptive.get().rating + Math.max(-0.8, Math.min(0.8, humanLead * 0.1))));
+}
+
 // ---------- the game ----------
 const G = {
   id: 0, mode: null, chess: new Chess(), human: 'w', level: 1, over: null, thinking: false, hinting: false,
@@ -179,7 +204,7 @@ async function aiMove() {
   const id = G.id, ply = G.chess.ply;
   G.thinking = true; renderPlayers();
   const t0 = performance.now();
-  const m = await engine.think(G.chess, G.level);
+  const m = await engine.think(G.chess, strength());
   const minDelay = 450 + Math.random() * 500 - (performance.now() - t0);
   if (minDelay > 0) await wait(minDelay);
   if (id !== G.id || G.chess.ply !== ply) return;   // a new game or an undo meanwhile
@@ -190,7 +215,7 @@ async function aiMove() {
 }
 
 function newGame({ mode, human = 'w', level = 1, moves = [], orientation = null, intro = true }) {
-  G.id++; G.mode = mode; G.human = human; G.level = level; G.thinking = false; G.over = null; G.hinting = false; G.resultShown = false;
+  G.id++; G.mode = mode; G.human = human; G.level = level; G.thinking = false; G.over = null; G.hinting = false; G.resultShown = false; G.rated = false; G.adaptNote = '';
   G.chess = new Chess();
   for (const m of moves) if (!G.chess.move(m)) break;
   const st = G.chess.status();
@@ -209,7 +234,7 @@ function newGame({ mode, human = 'w', level = 1, moves = [], orientation = null,
   if (mode === 'ai' && G.chess.side !== human && !G.over) board.queue.then(() => wait(300)).then(() => { if (G.mode === 'ai') aiMove(); });
 }
 function title() {
-  if (G.mode === 'ai') { const lv = LEVELS[G.level]; return `${LEVEL_EMOJI[lv.id]} ${t('level.' + lv.id)}`; }
+  if (G.mode === 'ai') return levelLabel(G.level) + (G.level === 'adaptive' ? ` ${stars(adaptive.get().rating)}` : '');
   if (G.mode === 'local') return `👫 ${t('playLocal')}`;
   if (G.mode === 'online') return `🌍 ${G.room?.code || ''}`;
   return '';
@@ -224,6 +249,12 @@ function save() {
 async function endGame(status) {
   G.over = status; G.thinking = false;
   if (G.mode !== 'online') store.set('save', null);
+  if (G.mode === 'ai' && G.level === 'adaptive' && !G.rated) {   // once per game (an undo and a second ending don't count again)
+    G.rated = true;
+    const d = adaptive.rate(outcomeFor());
+    G.adaptNote = d > 0 ? t('adaptUp') : d < 0 ? t('adaptDown') : '';
+    $('#game-title').textContent = title();
+  }
   renderPlayers(); renderControls();
   const loser = status.result === 'w' ? 'b' : status.result === 'b' ? 'w' : null;
   if (status.reason === 'checkmate' && loser) {
@@ -262,6 +293,7 @@ function showResult() {
     <h2>${heading}</h2>
     <p class="result-reason">${reason}</p>
     <p>${cheer}</p>
+    ${G.adaptNote ? `<p class="adapt-note">🦎 ${G.adaptNote} <span class="stars">${stars(adaptive.get().rating)}</span></p>` : ''}
     ${rm?.note ? `<p class="rematch-note">${rm.note}</p>` : ''}
     <div class="actions">
       <button class="big-btn c-sun" data-again ${rm?.disabled ? 'disabled' : ''}><span class="bb-text"><b>${online ? (rm.mine ? t('rematchWaiting') : t('rematch')) : t('playAgain')}</b></span></button>
@@ -304,13 +336,13 @@ async function leaveGame() {
 // ---------- players, trays, moves, controls ----------
 function nameOf(color) {
   if (G.mode === 'local') return color === 'w' ? t('white') : t('black');
-  if (G.mode === 'ai') return color === G.human ? playerName(profile.adj, profile.animal) : t('level.' + LEVELS[G.level].id);
+  if (G.mode === 'ai') return color === G.human ? playerName(profile.adj, profile.animal) : t('level.' + levelId(G.level));
   const p = G.room?.players[color === 'w' ? 0 : 1] || G.seen?.[color];   // (someone who left keeps their name)
   return p ? playerName(p.adj, p.animal) : '…';
 }
 function avatarOf(color) {
   if (G.mode === 'local') return pieceSVG(color, 'k', { faces: settings.faces });
-  if (G.mode === 'ai') return color === G.human ? ANIMAL_EMOJI[profile.animal] : LEVEL_EMOJI[LEVELS[G.level].id];
+  if (G.mode === 'ai') return color === G.human ? ANIMAL_EMOJI[profile.animal] : LEVEL_EMOJI[levelId(G.level)];
   const p = G.room?.players[color === 'w' ? 0 : 1];
   return p ? ANIMAL_EMOJI[p.animal] : '❔';
 }
@@ -424,6 +456,7 @@ $('#btn-menu').onclick = () => {
   sound.tap();
   const items = [];
   if (G.mode !== 'online') items.push(['new', '✨', t('newGame')]);
+  if (G.mode === 'ai') items.push(['level', LEVEL_EMOJI[levelId(G.level)], `${t('difficulty')}: ${t('level.' + levelId(G.level))}`]);
   items.push(['flip', '🔄', t('flip')]);
   if (G.mode !== 'local' && !G.over && (G.mode === 'ai' || G.room?.phase === PHASE.PLAYING)) items.push(['resign', '🏳️', t('resign'), 'danger']);
   items.push(['settings', '⚙️', t('settings')], ['home', '🏠', t('home')]);
@@ -434,6 +467,7 @@ $('#btn-menu').onclick = () => {
     closeModal(); await wait(200);
     if (k === 'new') { if (G.mode === 'ai') openAISetup(); else newGame({ mode: 'local' }); }
     else if (k === 'flip') $('#btn-flip').click();
+    else if (k === 'level') openDifficulty();
     else if (k === 'settings') openSettings();
     else if (k === 'home') leaveGame();
     else if (k === 'resign' && await confirmBox(t('confirmResign'))) {
@@ -442,6 +476,19 @@ $('#btn-menu').onclick = () => {
     }
   };
 };
+
+// change the computer's difficulty in the middle of a game: its next move uses the new one
+function openDifficulty() {
+  const card = openModal(`<h2>${t('difficulty')}</h2><p>${t('difficultyNow')}</p><div class="levels compact">${levelCards(G.level)}</div>`);
+  card.querySelector('.levels').onclick = (e) => {
+    const b = e.target.closest('.level'); if (!b) return;
+    sound.select();
+    G.level = settings.level = parseLevel(b.dataset.level); saveSettings(); save();
+    $('#game-title').textContent = title(); renderPlayers();
+    closeModal();
+    toast(`${levelLabel(G.level)} ✓`, 1600);
+  };
+}
 
 // ---------- layout: the biggest board that fits, beside or between the players ----------
 function layout() {
@@ -518,7 +565,7 @@ function refreshContinue() {
     btn.onclick = () => { sound.tap(); startOnline('resume', { token: sessionToken() || on.token }); };
   } else if (s && s.moves?.length) {
     btn.hidden = false;
-    $('#continue-sub').textContent = s.mode === 'ai' ? `${LEVEL_EMOJI[LEVELS[s.level]?.id] || ''} ${t('level.' + (LEVELS[s.level]?.id || 'chick'))}` : `👫 ${t('playLocal')}`;
+    $('#continue-sub').textContent = s.mode === 'ai' ? levelLabel(s.level) : `👫 ${t('playLocal')}`;
     btn.onclick = () => { sound.tap(); newGame({ mode: s.mode, human: s.human, level: s.level, moves: s.moves, intro: false }); };
   } else btn.hidden = true;
 }
@@ -532,16 +579,22 @@ $$('[data-back]').forEach((b) => { b.onclick = () => { sound.tap(); cancelOnline
 // ---------- computer setup ----------
 function openAISetup() {
   const levels = $('#levels');
-  levels.innerHTML = LEVELS.map((lv, i) => `<button class="level" role="radio" style="--i:${i}" data-level="${i}" aria-checked="${settings.level === i}"><span class="em">${LEVEL_EMOJI[lv.id]}</span><b>${t('level.' + lv.id)}</b><span class="stars">${'★'.repeat(i + 1)}${'☆'.repeat(LEVELS.length - 1 - i)}</span><small>${t('level.' + lv.id + '.d')}</small></button>`).join('');
+  levels.innerHTML = levelCards(settings.level);
   $$('.side-pc [data-pc], .side-pc[data-pc]').forEach((el) => { el.innerHTML = pieceSVG(el.dataset.pc[0], el.dataset.pc[1], { faces: settings.faces }); });
   paintSides();
   show('ai');
 }
+// the difficulty choices: the adaptive chameleon first, then the five fixed levels
+function levelCards(selected) {
+  const card = (lv, i, starsText) => `<button class="level ${lv === 'adaptive' ? 'adaptive' : ''}" role="radio" style="--i:${i}" data-level="${lv}" aria-checked="${selected === lv}"><span class="em">${LEVEL_EMOJI[levelId(lv)]}</span><b>${t('level.' + levelId(lv))}</b><span class="stars">${starsText}</span><small>${t('level.' + levelId(lv) + '.d')}</small></button>`;
+  return card('adaptive', 0, stars(adaptive.get().rating)) + LEVELS.map((lv, i) => card(i, i + 1, stars(i))).join('');
+}
+const parseLevel = (v) => (v === 'adaptive' ? 'adaptive' : +v);
 function paintSides() { $$('#sides .side').forEach((b) => b.setAttribute('aria-checked', b.dataset.side === settings.side)); }
 $('#levels').onclick = (e) => {
   const b = e.target.closest('.level'); if (!b) return;
-  settings.level = +b.dataset.level; saveSettings(); sound.select();
-  $$('.level').forEach((x) => x.setAttribute('aria-checked', x === b));
+  settings.level = parseLevel(b.dataset.level); saveSettings(); sound.select();
+  $$('#levels .level').forEach((x) => x.setAttribute('aria-checked', x === b));
 };
 $('#sides').onclick = (e) => { const b = e.target.closest('.side'); if (!b) return; settings.side = b.dataset.side; saveSettings(); sound.select(); paintSides(); };
 $('#btn-start-ai').onclick = () => {

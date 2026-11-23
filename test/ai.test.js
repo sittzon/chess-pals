@@ -31,3 +31,13 @@ test('the dragon beats the chick', () => {
   }
   assert.equal(g.status().result, 'w');
 });
+
+test('strengths between levels blend their settings', async () => {
+  const { levelParams } = await import('../shared/ai.js');
+  assert.deepEqual(levelParams(0), { depth: 1, time: 300, noise: 220, blunder: 0.3 });
+  assert.deepEqual(levelParams(4), { depth: 64, time: 2600, noise: 0, blunder: 0 });
+  const mid = levelParams(1.5);
+  assert.ok(mid.noise < LEVELS[1].noise && mid.noise > LEVELS[2].noise);
+  assert.deepEqual(levelParams(-3), levelParams(0)); assert.deepEqual(levelParams(99), levelParams(4));
+  assert.ok(new Chess().move(think(new Chess().fen(), [], 2.3)), 'a fractional strength plays a legal move');
+});
