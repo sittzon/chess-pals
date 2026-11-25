@@ -1,0 +1,117 @@
+# fieldkit
+
+An engine for browser multiplayer games: an authoritative Node server with delta snapshots, client-side prediction
+and interpolation, PWA delivery, input, audio and WebGL2 infrastructure. Plain ES modules and **no dependencies**:
+nothing to install, no bundler. The browser loads the modules as they are; the parts shared by server and client run
+identically in both. Node 20+ (22+ for a headless client, which uses Node's built-in `WebSocket`).
+
+It came out of [Gridline](#where-it-comes-from), a combined-arms shooter, and is used there as a git subtree.
+
+```sh
+npm test               # the engine's tests (node:test)
+npm run arena          # the example game on http://localhost:8090 (PORT, BOTS)
+```
+
+## The example: Arena
+
+`examples/arena/` is a small top-down shooter that uses nothing but fieldkit, and the place to start reading:
+
+- `shared/game.js`: what server and client both run: message types, input quantisation, the deterministic `step()`,
+  the snapshot format.
+- `server.js`: the authoritative game (60 Hz, 20 snapshots a second, bots) on the static host, WebSocket endpoint,
+  snapshot sessions and loop.
+- `client/net.js`: `ArenaNet` (a `Connection`) and `ArenaClient`: prediction, reconciliation, the event timeline,
+  per-player tracks (Arena uses interest management: far players are refreshed every 2nd / 3rd snapshot).
+  It has no DOM, so `test/arena.test.js` runs it headless against a real server.
+- `public/main.js`: the page: `InputDevices` without pointer lock, interpolation, `AudioCore` sounds,
+  the quality governor (frame-rate tier and resolution: `fieldkit/quality/` with a four-step policy and no CPU levels),
+  the service worker and the reload onto a new version.
+
+## Modules
+
+The URL tree mirrors the file tree (`/core/`, `/wire/`, `/client/`, ...; Gridline mounts them under `/fieldkit/`), so
+relative imports resolve the same in Node and the browser. Serve everything except `server/`, `pwa/` and `test/`.
+
+- `core/math.js`: clamp / lerp / angles, `mulberry32` (seeded RNG), noise, `mat4`, `rayAABB`.
+- `wire/`: `codec.js` (`Writer` / `Reader`, big-endian, `pos()` at 1/64 m), `delta.js` (`deltaEncode` /
+  `deltaDecode`: XOR against a confirmed body with zero-run packing; `SnapshotBaselines`, which rebuilds the exact
+  full snapshot on the client).
+- `server/` (Node only):
+  - `ws.js`: an RFC 6455 WebSocket server.
+  - `sockets.js`: `attachWebSockets(server, { path, allowedOrigins, maxPerIp, trustProxy, maxPayload, onConnection })`, with liveness pings.
+  - `session.js`: `EventQueue`, `SnapshotSession` (per connection: events, then the snapshot as a delta against the newest one the client confirmed; backpressure: skips snapshots, then cuts), `createNetStats`.
+  - `loop.js`: `startLoop({ rate, step, bytes, log })`: fixed steps, catch-up, timing; `stop()`.
+  - `interest.js` (opt-in): `Interest` (distance tiers: refresh every n snapshots), `RecordFrame` (the snapshot's entity records, written once and stamped with the tick their content last changed), `RecordView` (per client: fresh records where due, the confirmed snapshot's bytes elsewhere, so held entities cost nothing in the delta).
+  - `static.js`: `createStaticHost({ mounts, dev, sw, headers, log })`: brotli / gzip, ETags, a dev mode that reads from disk, and the generated service worker (`sw: { name, path, template, lazy, bypass, shell }`).
+  - `http.js`: `sendJson`, `requestPath` (null for a target that doesn't parse: answer 400), `fromLoopback`, `fromLocalTool(req, { header, token })` (loopback, no Origin, and the secret: loopback alone is anyone behind a proxy on the same machine), `adminRoute(req, res, { header, token, handle })` (admin commands; refuses everything without a token), `lanAddresses`.
+- `pwa/sw.js`: the service-worker template the host fills in (cache name, version = hash of every asset, the asset
+  list, `lazy` prefixes cached on first use, `bypass` prefixes left to the network, the navigation `shell`).
+- `client/` (browser; `connection.js` also headless):
+  - `connection.js`: `Connection`: connect, reconnect with backoff, resume by token, clock sync from ping / pong, jitter, delta snapshots rebuilt and confirmed. `url` option for a headless client.
+  - `snapshots.js`: `SnapshotBuffer` (in tick order; `sample(renderTick)` gives the pair to interpolate).
+  - `predict.js`: `InputQueue` (unconfirmed inputs: `push`, `ack(seq)`, `replay(fn)`), `absorbError` / `decayError` (the visual offset that hides a correction).
+  - `timeline.js`: `EventTimeline` (world events held until the interpolated timeline reaches them).
+  - `tracks.js`: `EntityTracks` and `sampleTick` (each entity interpolated between its own samples, for snapshots with interest management).
+  - `pwa.js`: `registerWorker`, `reloadForUpdate` (update the worker and reload onto a new build; at most twice a minute), `installPrompt`.
+- `input/`: `devices.js` (`InputDevices`: keyboard, mouse with or without pointer lock, a game-drawn pointer, gamepad with Xbox / PlayStation names, touch stick and look drag) and `menu.js` (`PadMenu`, `VirtualCursor`: HTML menus worked by pad or by the captured mouse).
+- `audio/core.js`: `AudioCore`: master bus, compressor, `muffle()`, noise buffers, reverb, echo, the listener, `_chain` (a positional one-shot with distance low-pass, speed-of-sound delay and a voice limit), `_noise` / `_tone` / `_metal`, `_loop` / `_voiceOut`.
+- `gfx/`: `program.js` (`Program`, `makePrograms`, `startPrograms` at page load / `takeEarly`), `device.js` (device class, pixel budget, render size), `cull.js` (frustum, `buildCells` / `cullCells`), `gputimer.js`, `geometry.js` (unit primitives).
+- `quality/`: the quality governor (`index.js` exports it all). `governor.js` `QualityGovernor`: three tracks - the
+  frame-rate tier, a CPU level (the game's, 0..cpuLevels), a GPU step (the policy's list of [scale, effect level]) - moved
+  one at a time by what limits the frame, each step up a trial with backoff; holds, pins, an outside-limit probe;
+  `apply(state)` is the game's. `pacer.js` `Pacer` (refresh estimate - `fitRefresh`, the frame times fitted to each common rate's grid - even tiers, the frame gate), `meter.js` (pressure
+  windows: late share, never a mean), `policy.js` (default step lists per device class), `profile.js` (the settled state
+  per device, `gpuName`), `trace.js` (`TraceRecorder`, `replay`), `sim.js` (a modelled device for tests and benches).
+  Use: `tick(now)` every rAF, `if (!shouldDraw(now)) return`, then `frame(dt, work, { hold })` after the frame.
+  Both games run on it (the older `gfx/adaptive.js` `AdaptiveQuality` is gone).
+- `assets/meshes.js`: `loadMeshes`, a mesh pack (manifest + one binary; detail levels as `_l1` / `_l2`).
+- `devtools/profiler.js`: `FrameProfiler` (ms per frame by stage, free while off), `BootLog`.
+
+## Writing a game on it
+
+**Server.** Make an `http.Server`, hand requests to `createStaticHost(...).serve`, attach `attachWebSockets` and
+step your game with `startLoop`. Give each joined client a `SnapshotSession` with your three type bytes (events,
+snapshot, delta). Every snapshot interval, call `session.flush(tick, globalEvents, clientEvents, writeBody, common)`:
+`writeBody(w)` writes that client's own part (at least the last input sequence you applied), and `common` is the
+part shared by everyone, written once. When a client acks a tick, pass it to `session.ack(tick)`. Reset the global
+`EventQueue` after the loop.
+
+**Client.** Subclass `Connection` with your `hello()`, `readWelcome(r)` (returning `{ tick, token, ... }`),
+`ackMessage(tick)`, `pingMessage()` and `message(type, r)`. The server answers pings with
+`[pong type] f64 the ping's time, f64 its tick`. Its `snapshot(r)` handler gets every snapshot as a full one (deltas
+are rebuilt). Push what you decode with `pushSnapshot`, and draw others at `serverTick() - interpDelay()` from
+`sample()`.
+
+## Rules that keep it working
+
+- **Determinism.** Whatever moves predicted things (movement, collision) lives in shared code that both sides run on
+  the same inputs. Quantise inputs to their wire form (`quantizeInput`) before the client predicts with them. Keep
+  predicted state in a form the snapshot carries exactly (Arena keeps positions as float32 and sends f32). Never
+  iterate in an engine-dependent order (`sort(() => rng() - 0.5)` differs between V8 builds; shuffle with your RNG).
+- **Inputs carry their own time step.** The server applies each input as it arrives, in sequence order, with the
+  fixed `dt`, and reports the last one applied in the snapshot. The client acks the queue to it and replays the rest.
+- **Protocol versioning.** The hello carries a version. Bump it whenever the messages change, *or* when a change to
+  shared physics would make an old client predict differently (it would fight every snapshot). The server tells an
+  old client it is out of date, and the client calls `reloadForUpdate`, which fetches the new build through the
+  service worker.
+- **Two timelines.** World events (shots, explosions) go on the `EventTimeline` and play when the interpolated view
+  reaches them, in step with the bodies drawn there. Personal events (your hits, your damage) play at once.
+- **Interest management is a trade.** It saves bandwidth but assembles the entity part of each snapshot per client
+  instead of once. Measured in Gridline (32 bots, 16 clients): 12-23% less per client for about 15% more server time
+  per tick, so Gridline doesn't use it. It pays where bandwidth is scarce or the world is large and crowded. A held
+  record must repeat the bytes of the snapshot the client *confirmed* (the delta's baseline); repeating what was last
+  sent saves nothing, because confirmations arrive a few snapshots late.
+- **Server authority.** The server decides outcomes (hits, damage, scores); the client only predicts its own
+  movement and shows its own shots at once.
+
+## Where it comes from
+
+fieldkit was extracted from Gridline in phases, each timed against Gridline before the extraction so that the
+engine costs nothing at run time (Gridline's `docs/engine-plan.md`). There it lives at `fieldkit/` as a git subtree:
+
+```sh
+git subtree pull --prefix fieldkit <fieldkit repo> main    # bring engine changes into the game
+git subtree push --prefix fieldkit <fieldkit repo> main    # send changes made in the game back
+```
+
+Nothing in here may import from the game that uses it.
