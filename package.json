@@ -10,8 +10,8 @@
     "start": "node server.js",
     "dev": "DEV=1 node server.js",
     "test": "node --test test/*.test.js",
-    "test:engine": "cd engine && node --test test/*.test.js",
-    "engine:pull": "git subtree pull --prefix fieldkit ../fieldkit main --squash",
-    "engine:push": "git subtree push --prefix fieldkit ../fieldkit main"
+    "test:fieldkit": "cd fieldkit && node --test test/*.test.js",
+    "fieldkit:pull": "git subtree pull --prefix fieldkit ../fieldkit main --squash",
+    "fieldkit:push": "git subtree push --prefix fieldkit ../fieldkit main"
   }
 }

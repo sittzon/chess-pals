@@ -8,10 +8,10 @@ import http from 'node:http';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes, randomInt } from 'node:crypto';
-import { Reader, Writer } from './engine/wire/codec.js';
-import { createStaticHost } from './engine/server/static.js';
-import { attachWebSockets } from './engine/server/sockets.js';
-import { sendJson, requestPath, lanAddresses } from './engine/server/http.js';
+import { Reader, Writer } from './fieldkit/wire/codec.js';
+import { createStaticHost } from './fieldkit/server/static.js';
+import { attachWebSockets } from './fieldkit/server/sockets.js';
+import { sendJson, requestPath, lanAddresses } from './fieldkit/server/http.js';
 import { Chess } from './shared/chess.js';
 import {
   VERSION, C, S, INTENT, KICK, PHASE, SEAT, EMOTES, CODE_ALPHABET, CODE_LENGTH,
@@ -191,10 +191,10 @@ export class Rooms {
 
 export function createChessServer({ port = 8080, scan = 0, dev = false, log = () => {}, rooms: roomOpts = {} } = {}) {
   const rooms = new Rooms(roomOpts);
-  const engine = (d) => [`/engine/${d}/`, join(HERE, 'engine', d)];
+  const fieldkit = (d) => [`/fieldkit/${d}/`, join(HERE, 'fieldkit', d)];
   const statics = createStaticHost({
     // the URL tree mirrors the file tree, so the same relative imports work in Node and in the browser
-    mounts: [engine('core'), engine('wire'), engine('client'), engine('audio'), ['/shared/', join(HERE, 'shared')], ['/app/', join(HERE, 'app')], ['/', join(HERE, 'public')]],
+    mounts: [fieldkit('core'), fieldkit('wire'), fieldkit('client'), fieldkit('audio'), ['/shared/', join(HERE, 'shared')], ['/app/', join(HERE, 'app')], ['/', join(HERE, 'public')]],
     dev, log,
     sw: { name: 'chesspals', bypass: ['/ws', '/api'] },
     headers: { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY' },

@@ -1,6 +1,6 @@
 // Sound effects synthesised on fieldkit's AudioCore: no audio files, so nothing to download and it works offline.
 // Soft wooden taps for moves, a bubbly pop for captures, chimes for check, and little tunes for the end of a game.
-import { AudioCore } from '../engine/audio/core.js';
+import { AudioCore } from '../fieldkit/audio/core.js';
 
 const NOTE = (n) => 440 * 2 ** ((n - 69) / 12);   // MIDI note -> Hz
 

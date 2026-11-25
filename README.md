@@ -2,7 +2,7 @@
 
 A friendly chess PWA for kids and grown-ups: cute pieces that blink, hop, squash and get knocked into the tray,
 in English and Swedish, on any screen from a small phone to a wide desktop. It installs as an app and plays offline
-(the computer and two-player modes); online games run over WebSockets on the [fieldkit](engine/README.md) engine.
+(the computer and two-player modes); online games run over WebSockets on the [fieldkit](fieldkit/README.md) engine.
 
 ```sh
 npm start            # http://localhost:8080 (PORT), or the next free port above it; prints LAN addresses
@@ -36,18 +36,19 @@ Games in progress are saved, so a closed tab comes back to the same position.
 | `server.js` | Static PWA host with generated service worker, and the rooms: the server referees every move |
 | `app/` | The page: `main.js` (screens, modes), `board.js` (board, input, animations), `pieces.js` (SVG pieces), `fx.js` (particles), `sound.js` (synthesised sounds), `net.js` (online client), `i18n.js` (en/sv), `ai-worker.js` |
 | `public/` | `index.html`, `app.css`, manifest and icons |
-| `engine/` | fieldkit, as a git subtree |
+| `fieldkit/` | The fieldkit engine, as a git subtree |
 
-The URL tree mirrors the file tree (`/engine/...`, `/shared/...`, `/app/...`; `public/` at `/`), so the same
+The URL tree mirrors the file tree (`/fieldkit/...`, `/shared/...`, `/app/...`; `public/` at `/`), so the same
 relative imports work in Node and the browser.
 
-## The engine subtree
+## The fieldkit subtree
 
-`engine/` is fieldkit from `../fieldkit`, added with `git subtree --squash`. Nothing in it imports from this game.
+`fieldkit/` is the engine from `../fieldkit`, added with `git subtree --squash`. Nothing in it imports from this game.
 
 ```sh
-npm run engine:pull    # bring engine changes in
-npm run engine:push    # send changes made here back
+npm run fieldkit:pull    # bring engine changes in
+npm run fieldkit:push    # send changes made here back
+npm run test:fieldkit    # the engine's own tests
 ```
 
 ## Deploying

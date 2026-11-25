@@ -5,7 +5,7 @@
 //
 // Names are never typed: a player is "<adjective> <animal>" picked from fixed lists (two indices on the wire), so
 // each side shows them in its own language and nobody can write anything unkind. No chat either: only emotes.
-import { Writer } from '../engine/wire/codec.js';
+import { Writer } from '../fieldkit/wire/codec.js';
 
 export const VERSION = 1;
 export const C = { HELLO: 1, MOVE: 2, RESIGN: 3, REMATCH: 4, EMOTE: 5, LEAVE: 6, PING: 7, ACK: 8 };

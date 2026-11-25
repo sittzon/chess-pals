@@ -1,8 +1,8 @@
 // The online game's client, on fieldkit's Connection (reconnect with backoff, resume by token, ping/pong). No DOM
 // here: the page and the headless server test both use it.
 //   handlers: state(room), emote({ color, emote }), kicked(reason), status(state, attempt), welcome(w)
-import { Connection } from '../engine/client/connection.js';
-import { Writer } from '../engine/wire/codec.js';
+import { Connection } from '../fieldkit/client/connection.js';
+import { Writer } from '../fieldkit/wire/codec.js';
 import { C, S, INTENT, KICK_NAME, EMOTES, hello, readWelcome, readState, moveMsg } from '../shared/protocol.js';
 
 export class ChessNet extends Connection {

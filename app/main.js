@@ -4,7 +4,7 @@
 import { Chess, VALUE } from '../shared/chess.js';
 import { LEVELS } from '../shared/ai.js';
 import { EMOTES, NAME_COUNTS, PHASE, SEAT, normalizeCode, validCode } from '../shared/protocol.js';
-import { registerWorker, reloadForUpdate, installPrompt } from '../engine/client/pwa.js';
+import { registerWorker, reloadForUpdate, installPrompt } from '../fieldkit/client/pwa.js';
 import { Board } from './board.js';
 import { Fx } from './fx.js';
 import { Sound } from './sound.js';
