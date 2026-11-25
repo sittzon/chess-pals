@@ -43,7 +43,7 @@ relative imports work in Node and the browser.
 
 ## The engine subtree
 
-`engine/` is fieldkit from `../gridline-engine`, added with `git subtree --squash`. Nothing in it imports from this game.
+`engine/` is fieldkit from `../fieldkit`, added with `git subtree --squash`. Nothing in it imports from this game.
 
 ```sh
 npm run engine:pull    # bring engine changes in
