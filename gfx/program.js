@@ -15,7 +15,7 @@ export function checkShader(gl, sh, src) {
 
 // Programs are compiled and linked as they're made, but checked only on first use: asking for the status at once
 // makes the driver finish each one before the next is even handed over, while checking later lets it work on them
-// all together (KHR_parallel_shader_compile, where offered) - Gridline's ~30 programs were a large part of startup.
+// all together (KHR_parallel_shader_compile, where offered) - a game's ~30 programs were a large part of startup.
 // Program.onFirstUse(program): called the first time a program is used (program.name: its key in a makePrograms table)
 export class Program {
   // head(src, defines): the full source (a shared #version / precision / common block, then the defines); by default
@@ -38,6 +38,14 @@ export class Program {
       throw new Error('Link failed: ' + gl.getProgramInfoLog(this.p));
     }
     this.checked = true; this.src = null;
+  }
+  // whether the driver has finished compiling and linking it (KHR_parallel_shader_compile; without the extension a
+  // program counts as ready: using it just waits for it). A frame that would use one not ready yet blocks until it is,
+  // so a page can draw something lighter meanwhile and keep its menus and input live.
+  ready() {
+    if (this.checked) return true;
+    const ext = (this.ksc ??= this.gl.getExtension('KHR_parallel_shader_compile') || false);
+    return !ext || !!this.gl.getProgramParameter(this.p, ext.COMPLETION_STATUS_KHR);
   }
   use() {
     if (!this.used) { this.used = true; Program.onFirstUse?.(this); }   // (a game can note it: a first draw is when a driver may build the pipeline)
@@ -79,5 +87,20 @@ export function startPrograms(canvas, table, { head, attrs } = {}) {
   if (!gl) return;   // (the renderer reports it)
   early = { canvas, gl, programs: makePrograms(gl, table, head) };
   gl.flush();
+}
+// every program of a table ready (Program.ready): a page can hold its first frame until then rather than freeze in it
+export function programsReady(programs) {
+  for (const k in programs) if (programs[k] && !programs[k].ready()) return false;
+  return true;
+}
+// the early table compiled (true with nothing started, or once the renderer took it over). Until then a synchronous
+// call on the context (getParameter, a readback, the first texture uploads) waits behind every compile queued: a page
+// can hold back whatever starts its renderer until this, and keep its main thread free meanwhile.
+export function earlyReady() { return !early || programsReady(early.programs); }
+// resolves once earlyReady(), checked every few ms (timers, not frames: a page may be hidden), or after maxMs anyway
+export function whenEarlyReady(maxMs = 4000) {
+  const t0 = performance.now();
+  // (a flush each poll: a driver may only get on with queued work, and report it, after one)
+  return new Promise((done) => { const poll = () => (earlyReady() || performance.now() - t0 > maxMs ? done() : (early?.gl.flush(), setTimeout(poll, 8))); poll(); });
 }
 export function takeEarly(canvas) { const e = early?.canvas === canvas ? early : null; early = null; return e; }
