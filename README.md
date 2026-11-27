@@ -43,7 +43,8 @@ relative imports work in Node and the browser.
 
 ## The fieldkit subtree
 
-`fieldkit/` is the engine from `../fieldkit`, added with `git subtree --squash`. Nothing in it imports from this game.
+`fieldkit/` is the engine from [github.com/sittzon/fieldkit](https://github.com/sittzon/fieldkit), added with `git subtree --squash`.
+Nothing in it imports from this game. Pulls go over HTTPS (no account needed); pushes over SSH.
 
 ```sh
 npm run fieldkit:pull    # bring engine changes in

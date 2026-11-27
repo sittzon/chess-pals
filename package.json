@@ -11,7 +11,7 @@
     "dev": "DEV=1 node server.js",
     "test": "node --test test/*.test.js",
     "test:fieldkit": "cd fieldkit && node --test test/*.test.js",
-    "fieldkit:pull": "git subtree pull --prefix fieldkit ../fieldkit main --squash",
-    "fieldkit:push": "git subtree push --prefix fieldkit ../fieldkit main"
+    "fieldkit:pull": "git subtree pull --prefix fieldkit https://github.com/sittzon/fieldkit.git main --squash",
+    "fieldkit:push": "git subtree push --prefix fieldkit git@github.com:sittzon/fieldkit.git main"
   }
 }
