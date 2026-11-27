@@ -23,6 +23,36 @@ test('pacer: tiers are whole divisors of the refresh, and a busy thread does not
   assert.deepEqual(p.tiers().map(Math.round), [30], 'an outside limit');
 });
 
+test('pacer: a desktop can hold 60 between whole divisors and retain the even fallback', () => {
+  for (const [hz, fallback] of [[100, 50], [144, 48], [165, 55]]) {
+    const vsync = 1000 / hz, slot = 1000 / 60;
+    const p = new Pacer({ vsync, fractionalCap: true });
+    const m = new Meter();
+    assert.deepEqual(p.tiers().slice(0, 2).map(Math.round), [60, fallback]);
+    let frames = 0, last = 0;
+    for (let i = 0; i < hz * 6; i++) {
+      const now = 1000 + i * vsync;
+      if (!p.gate(now, p.tiers()[0])) continue;
+      if (frames++) m.push(now, now - last, 4);
+      last = now;
+      const w = m.take(now, slot, vsync);
+      if (w) assert.equal(w.late, 0, `ordinary cadence at ${hz} Hz`);
+    }
+    assert.equal(frames, 360);
+    p.limit = 1000 / 30;
+    assert.deepEqual(p.tiers().map(Math.round), [30], 'browser cap still wins');
+
+    const stalled = new Meter();
+    for (let i = 1; i <= fallback * 6; i++) {
+      stalled.push(i * 1000 / fallback, 1000 / fallback, 4);
+      stalled.take(i * 1000 / fallback, slot, vsync);
+    }
+    const pressure = stalled.hist.reduce((n, [late]) => n + late, 0);
+    assert.ok(pressure >= 5, `the even ${fallback} fps rate misses the 60 fps target`);
+  }
+  assert.equal(new Pacer({ vsync: 1000 / 120, fractionalCap: true }).tiers().length, 3, '60 is already even');
+});
+
 // a display's refresh times, with a frame callback late by up to `late` ms and a busy thread skipping refreshes
 // (skip(i): how many refreshes the i-th interval spans); seeded, so the tests are fixed
 function stamps(hz, n, { late = 1, skip = () => 1, seed = 7 } = {}) {
@@ -144,6 +174,36 @@ test('governor: pinned tracks never move', () => {
   run({ ...phone, cls: 'desktop', gpu: () => 40 }, G, 30);
   assert.equal(Math.round(G.fps), 30);
   assert.equal(G.g, 0);
+});
+
+test('governor: minimum graphics can reserve CPU headroom until graphics recover', () => {
+  const policy = { steps: [[1, 0], [0.5, 1]], keep: 1, trial: 0, start: 0, cpuAtGpuFloor: 3 };
+  const G = gov({ device: 'phone', policy });
+  const quiet = { work: 4, late: 0, n: 30, longShare: 0 };
+  G.decide({ miss: true, work: 4, share: 0.7 }, 0);
+  assert.deepEqual([G.g, G.c], [1, 3]);
+  G.next.g1 = Infinity;
+  for (let n = 1; n <= 6; n++) G.decide(quiet, n * 1000);
+  assert.deepEqual([G.g, G.c, G.trial], [1, 3, null]);
+  G.next.g1 = 0;
+  for (let n = 7; n <= 12; n++) G.decide(quiet, n * 1000);
+  assert.equal(G.g, 0);
+  assert.ok(G.c < 3);
+
+  const pinned = gov({ device: 'phone', policy: { ...policy, start: 1 }, pins: () => ({ cpu: 0 }) });
+  assert.equal(pinned.c, 0);
+});
+
+test('governor: the outside-limit probe leaves CPU detail alone', () => {
+  const policy = { steps: [[1, 0], [0.5, 1]], keep: 1, trial: 0, start: 0, cpuAtGpuFloor: 3 };
+  for (const [start, cpu, floor] of [[0, 2, 0], [1, 3, 3]]) {
+    const G = gov({ device: 'phone', policy: { ...policy, start } });
+    G.decide({ miss: true, work: 4, mid: 33, steady: 1, share: 1 }, 0);
+    assert.ok(G.probe);
+    assert.deepEqual([G.g, G.c, G.cpuFloor], [1, cpu, floor]);
+    G.decide({ mid: 33 }, 1000);
+    assert.deepEqual([G.g, G.c, G.cpuFloor], [start, cpu, floor]);
+  }
 });
 
 test('governor: held frames are not judged', () => {
