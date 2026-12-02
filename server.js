@@ -224,7 +224,10 @@ export function createChessServer({ port = 8080, scan = 0, dev = false, log = ()
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const port = Number(process.env.PORT) || 8080;
-  createChessServer({ port, scan: 20, dev: !!process.env.DEV, log: console.log }).then(({ port: p }) => {
+  // In a container the port is fixed (the host maps it), and the container's own addresses are no use to anyone
+  const container = !!process.env.CHESS_CONTAINER;
+  createChessServer({ port, scan: container ? 0 : 20, dev: !!process.env.DEV, log: console.log }).then(({ port: p }) => {
+    if (container) { console.log(`[chess] listening on ${p} in a container: open the host port mapped to it`); return; }
     console.log(`[chess] http://localhost:${p}`);
     for (const a of lanAddresses(p)) console.log(`[chess] ${a.url}  (${a.name}: phones and tablets on this network)`);
   });

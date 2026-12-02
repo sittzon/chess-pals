@@ -1,0 +1,12 @@
+.git
+.claude
+.DS_Store
+node_modules
+*.log
+.env
+test
+fieldkit/test
+fieldkit/examples
+Dockerfile
+docker-compose.yml
+.dockerignore

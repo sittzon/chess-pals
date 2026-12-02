@@ -52,8 +52,23 @@ npm run fieldkit:push    # send changes made here back
 npm run test:fieldkit    # the engine's own tests
 ```
 
+## Docker (and OrbStack)
+
+```sh
+docker compose up -d --build     # build and start; restarts with Docker
+docker compose logs -f           # the server log
+docker compose down              # stop and remove
+```
+
+With [OrbStack](https://orbstack.dev) the game is at **https://chess-pals.orb.local**, with a certificate this Mac
+trusts. Other devices on the network use `http://<this Mac's address>:8080`. To use another host port, set
+`CHESS_PORT` (`CHESS_PORT=9000 docker compose up -d`). The image is Node 22 on Alpine plus the source (no
+dependencies). It runs as a non-root user on a read-only filesystem and reports its health from `/api/health`.
+After pulling new code, run `docker compose up -d --build` again; installed copies of the app update on their
+next start.
+
 ## Deploying
 
-Run `node server.js` behind any HTTPS proxy that forwards WebSocket upgrades on `/ws` (set `TRUST_PROXY=1` so the
+Run `node server.js` (or the Docker image) behind any HTTPS proxy that forwards WebSocket upgrades on `/ws` (set `TRUST_PROXY=1` so the
 per-IP connection limit sees the client's address). A deploy changes the service worker's version hash, so
 installed apps pick up the new build on their next start; an online client that is out of date is told so and reloads.
