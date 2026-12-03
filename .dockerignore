@@ -10,3 +10,4 @@ fieldkit/examples
 Dockerfile
 docker-compose.yml
 .dockerignore
+docker-compose.override.yml
