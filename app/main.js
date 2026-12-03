@@ -548,6 +548,7 @@ function openSettings() {
 // ---------- home ----------
 function renderLogo() {
   const title = $('#home-title');
+  title.style.setProperty('--len', [...t('appName')].length);
   title.innerHTML = [...t('appName')].map((ch, i) => (ch === ' ' ? ' ' : `<span class="ch" style="--n:${i}">${ch}</span>`)).join('');
   $('.lp1').innerHTML = pieceSVG('b', 'n', { faces: settings.faces });
   $('.lp2').innerHTML = pieceSVG('w', 'k', { faces: settings.faces });

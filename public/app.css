@@ -95,7 +95,7 @@ svg { display: block; }
 /* ---------- home ---------- */
 .home { width: 100%; max-width: 520px; margin: auto; display: flex; flex-direction: column; align-items: stretch; gap: clamp(14px, 3vh, 28px); padding-top: 40px; }
 .topright { position: fixed; top: calc(var(--safe-t) + 12px); right: calc(var(--safe-r) + 14px); display: flex; gap: 10px; z-index: 3; }
-.logo { text-align: center; }
+.logo { text-align: center; container-type: inline-size; }
 .logo-pieces { position: relative; height: clamp(96px, 18vh, 150px); width: clamp(180px, 40vh, 280px); margin: 0 auto 4px; }
 .lp { position: absolute; bottom: 0; transform-origin: 50% 95%; }
 .lp svg { width: 100%; height: 100%; }
@@ -103,7 +103,8 @@ svg { display: block; }
 .lp2 { left: 28%; width: 44%; height: 100%; animation: hop 2.4s ease-in-out infinite; z-index: 1; }
 .lp3 { right: 0; width: 34%; height: 76%; animation: hop 2.4s ease-in-out infinite; animation-delay: -1.2s; }
 @keyframes hop { 0%, 60%, 100% { transform: translateY(0) scale(1); } 70% { transform: translateY(0) scale(1.08, 0.9); } 82% { transform: translateY(-18%) scale(0.95, 1.06); } 92% { transform: translateY(0) scale(1.05, 0.95); } }
-.title { font-size: clamp(42px, 10vw, 66px); font-weight: 900; letter-spacing: 0.01em; line-height: 1; color: #fff; paint-order: stroke fill; -webkit-text-stroke: 9px var(--ink); text-shadow: 0 7px 0 var(--ink); }
+/* one line, however long the name: shrinks to the logo's width (--len, the letter count, is set by main.js) */
+.title { white-space: nowrap; font-size: min(clamp(42px, 10vw, 66px), calc(100cqi / (var(--len, 10) * 0.68))); font-weight: 900; letter-spacing: 0.01em; line-height: 1; color: #fff; paint-order: stroke fill; -webkit-text-stroke: 9px var(--ink); text-shadow: 0 7px 0 var(--ink); }
 .title .ch { display: inline-block; animation: wave 3.2s ease-in-out infinite; animation-delay: calc(var(--n) * 90ms); }
 .title .ch:nth-child(4n+1) { color: #ffd84d; } .title .ch:nth-child(4n+2) { color: #ff8fb8; } .title .ch:nth-child(4n+3) { color: #7fe08a; } .title .ch:nth-child(4n) { color: #7cd3ff; }
 @keyframes wave { 0%, 40%, 100% { transform: translateY(0) rotate(0); } 20% { transform: translateY(-10px) rotate(-4deg); } }
