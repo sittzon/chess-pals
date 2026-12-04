@@ -5,6 +5,9 @@ node_modules
 *.log
 .env
 test
+**/test
+**/*.md
+.env.*
 fieldkit/test
 fieldkit/examples
 Dockerfile
